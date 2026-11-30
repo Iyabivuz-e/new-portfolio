@@ -1,6 +1,7 @@
-
 const nextConfig = {
-  /* config options here */
+  experimental: {
+    serverComponentsExternalPackages: ["heic-convert"],
+  },
 };
 
 export default nextConfig;

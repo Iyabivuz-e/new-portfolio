@@ -1,0 +1,3 @@
+import { profile } from "@/content/site";
+const socialLinks = [["GitHub", profile.social.github], ["LinkedIn", profile.social.linkedin], ["YouTube", profile.social.youtube], ["Email", `mailto:${profile.email}`]] as const;
+export function SiteFooter() { return <footer className="site-footer"><p>© {new Date().getFullYear()} {profile.name}</p><div className="footer-links">{socialLinks.map(([label, href]) => <a key={label} href={href} target={label === "Email" ? undefined : "_blank"} rel={label === "Email" ? undefined : "noreferrer"}>{label}</a>)}</div></footer>; }

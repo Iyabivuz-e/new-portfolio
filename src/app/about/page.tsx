@@ -1,0 +1,3 @@
+import { profile } from "@/content/site";
+export const metadata = { title: "About | Dieudonne Iyabivuze" };
+export default function AboutPage() { return <main className="page-shell"><p className="eyebrow">About</p><h1>Building useful AI, carefully.</h1><p className="page-intro">{profile.introduction}</p><section className="about-grid" aria-labelledby="skills-heading"><div><h2 id="skills-heading">Core skills</h2><div className="tag-list">{profile.topSkills.map((skill) => <span key={skill}>{skill}</span>)}</div></div><div><h2>Background</h2><p>Master of Computer Science in Artificial Intelligence at the University of Pisa. Bachelor of Computer Applications from Kalinga Institute of Industrial Technology.</p></div></section></main>; }

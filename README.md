@@ -23,3 +23,8 @@ Welcome to my personal portfolio website! This project showcases my skills, proj
 - [TypeScript](https://www.typescriptlang.org/): A statically typed superset of JavaScript.
 - [Framer Motion](https://www.framer.com/motion/): A library for animations in React.
 - [Lucide React](https://lucide.dev/): A collection of icons for React.
+
+
+
+
+

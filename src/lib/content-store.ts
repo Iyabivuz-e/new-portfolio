@@ -1,0 +1,112 @@
+import { unstable_noStore as noStore } from "next/cache";
+import { getDb } from "@/lib/db";
+
+export const contentTypes = ["project", "video", "blog", "event"] as const;
+export type ContentType = (typeof contentTypes)[number];
+export type ContentStatus = "draft" | "published";
+
+let ensureContentTablePromise: Promise<void> | null = null;
+
+async function ensureContentTable() {
+  if (!ensureContentTablePromise) {
+    ensureContentTablePromise = (async () => {
+      const sql = getDb();
+      try {
+        await sql`
+          create table if not exists content_items (
+            id text primary key default gen_random_uuid()::text,
+            type text not null check (type in ('project', 'video', 'blog', 'event')),
+            status text not null default 'draft' check (status in ('draft', 'published')),
+            title text not null,
+            slug text not null unique,
+            excerpt text,
+            body text,
+            external_url text,
+            image_url text,
+            image_urls jsonb not null default '[]'::jsonb,
+            metadata jsonb not null default '{}'::jsonb,
+            published_at timestamptz,
+            created_at timestamptz not null default now(),
+            updated_at timestamptz not null default now()
+          )
+        `;
+        await sql`
+          alter table content_items
+          add column if not exists image_urls jsonb not null default '[]'::jsonb
+        `;
+      } catch (error) {
+        const code = typeof error === "object" && error !== null && "code" in error ? (error as { code?: string }).code : undefined;
+        if (code !== "23505" && code !== "42P07") {
+          ensureContentTablePromise = null;
+          throw error;
+        }
+      }
+    })();
+  }
+  return ensureContentTablePromise;
+}
+
+export type NewContentItem = {
+  type: ContentType;
+  status: ContentStatus;
+  title: string;
+  slug: string;
+  excerpt?: string;
+  body?: string;
+  externalUrl?: string;
+  imageUrls?: string[];
+  metadata?: Record<string, unknown>;
+};
+
+export async function createContentItem(item: NewContentItem) {
+  await ensureContentTable();
+  const sql = getDb();
+  const [created] = await sql`
+    insert into content_items (type, status, title, slug, excerpt, body, external_url, image_url, image_urls, metadata, published_at)
+    values (${item.type}, ${item.status}, ${item.title}, ${item.slug}, ${item.excerpt ?? null}, ${item.body ?? null}, ${item.externalUrl ?? null}, ${item.imageUrls?.[0] ?? null}, ${JSON.stringify(item.imageUrls ?? [])}::jsonb, ${JSON.stringify(item.metadata ?? {})}::jsonb, ${item.status === "published" ? new Date().toISOString() : null})
+    returning id, type, status, title, slug, created_at
+  `;
+  return created;
+}
+
+export type PublishedContentItem = {
+  id: string;
+  title: string;
+  excerpt: string | null;
+  body: string | null;
+  externalUrl: string | null;
+  imageUrls: string[];
+  metadata: Record<string, unknown>;
+  publishedAt: string | null;
+};
+
+const parseImages = (value: unknown, fallback: unknown) => {
+  if (Array.isArray(value) && value.every((image) => typeof image === "string")) return value;
+  if (typeof value === "string") {
+    try {
+      const parsed = JSON.parse(value);
+      if (Array.isArray(parsed) && parsed.every((image) => typeof image === "string")) return parsed;
+    } catch { /* use legacy fallback */ }
+  }
+  return typeof fallback === "string" ? [fallback] : [];
+};
+
+const formatDate = (value: unknown) => {
+  if (typeof value === "string") return value;
+  if (value instanceof Date) return value.toISOString();
+  return null;
+};
+
+export async function getPublishedContent(type: ContentType): Promise<PublishedContentItem[]> {
+  noStore();
+  if (!process.env.NEON_DATABASE_URL) return [];
+  try {
+    await ensureContentTable();
+    const sql = getDb();
+    const rows = await sql`select id, title, excerpt, body, external_url, image_url, image_urls, metadata, published_at from content_items where type = ${type} and status = 'published' order by published_at desc`;
+    return rows.map((row) => ({ id: String(row.id), title: String(row.title), excerpt: typeof row.excerpt === "string" ? row.excerpt : null, body: typeof row.body === "string" ? row.body : null, externalUrl: typeof row.external_url === "string" ? row.external_url : null, imageUrls: parseImages(row.image_urls, row.image_url), metadata: row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata) ? (row.metadata as Record<string, unknown>) : {}, publishedAt: formatDate(row.published_at) }));
+  } catch (error) {
+    console.error(`Unable to load published ${type} content`, error);
+    return [];
+  }
+}

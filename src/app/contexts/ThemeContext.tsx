@@ -1,63 +1,60 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from "react";
 
-type Theme = 'light' | 'dark';
+export type ThemePreference = "system" | "light" | "dark";
+type ResolvedTheme = "light" | "dark";
 
-interface ThemeContextType {
-  theme: Theme;
+type ThemeContextValue = {
+  preference: ThemePreference;
+  resolvedTheme: ResolvedTheme;
+  theme: ResolvedTheme;
+  setPreference: (preference: ThemePreference) => void;
   toggleTheme: () => void;
-}
-
-const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
-
-export const useTheme = () => {
-  const context = useContext(ThemeContext);
-  if (context === undefined) {
-    throw new Error('useTheme must be used within a ThemeProvider');
-  }
-  return context;
 };
 
-interface ThemeProviderProps {
-  children: React.ReactNode;
-}
+const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
-export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
-  const [theme, setTheme] = useState<Theme>('light');
-  const [isLoaded, setIsLoaded] = useState(false);
+const resolveTheme = (preference: ThemePreference): ResolvedTheme => preference === "system" ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : preference;
+
+export function ThemeProvider({ children }: { children: React.ReactNode }) {
+  const [preference, setPreferenceState] = useState<ThemePreference>("system");
+  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>("dark");
 
   useEffect(() => {
-    // Check for saved theme preference or default to system preference
-    const savedTheme = localStorage.getItem('theme') as Theme;
-    if (savedTheme && (savedTheme === 'light' || savedTheme === 'dark')) {
-      setTheme(savedTheme);
-    } else {
-      // Check system preference
-      const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      const initialTheme = systemPrefersDark ? 'dark' : 'light';
-      setTheme(initialTheme);
-      localStorage.setItem('theme', initialTheme);
-    }
-    setIsLoaded(true);
+    const saved = localStorage.getItem("theme-preference") as ThemePreference | null;
+    if (saved === "light" || saved === "dark" || saved === "system") setPreferenceState(saved);
   }, []);
 
   useEffect(() => {
-    if (isLoaded) {
-      // Apply theme to document
-      document.documentElement.classList.remove('light', 'dark');
-      document.documentElement.classList.add(theme);
-      localStorage.setItem('theme', theme);
-    }
-  }, [theme, isLoaded]);
+    const apply = () => {
+      const nextTheme = resolveTheme(preference);
+      document.documentElement.classList.remove("light", "dark");
+      document.documentElement.classList.add(nextTheme);
+      setResolvedTheme(nextTheme);
+    };
+    apply();
+    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    mediaQuery.addEventListener("change", apply);
+    return () => mediaQuery.removeEventListener("change", apply);
+  }, [preference]);
 
-  const toggleTheme = () => {
-    setTheme(prevTheme => prevTheme === 'light' ? 'dark' : 'light');
+  const setPreference = (nextPreference: ThemePreference) => {
+    localStorage.setItem("theme-preference", nextPreference);
+    setPreferenceState(nextPreference);
+    const nextTheme = resolveTheme(nextPreference);
+    document.documentElement.classList.remove("light", "dark");
+    document.documentElement.classList.add(nextTheme);
+    setResolvedTheme(nextTheme);
   };
 
-  return (
-    <ThemeContext.Provider value={{ theme, toggleTheme }}>
-      {children}
-    </ThemeContext.Provider>
-  );
-};
+  const toggleTheme = () => setPreference(resolvedTheme === "dark" ? "light" : "dark");
+
+  return <ThemeContext.Provider value={{ preference, resolvedTheme, theme: resolvedTheme, setPreference, toggleTheme }}>{children}</ThemeContext.Provider>;
+}
+
+export function useTheme() {
+  const context = useContext(ThemeContext);
+  if (!context) throw new Error("useTheme must be used within a ThemeProvider");
+  return context;
+}
