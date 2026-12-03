@@ -27,7 +27,7 @@ export const profile = {
   introduction: "I build grounded AI systems and thoughtful products that turn complex work into clear, useful experiences.",
   // location: "Pisa, Italy",
   email: "iyabivuzed@gmail.com",
-  cvUrl: "https://drive.google.com/file/d/1p2NO-yGJWtr__D7iuvhytdxjc-nRaOsU/view?usp=sharing",
+  cvUrl: "https://drive.google.com/file/d/1wiCLNfDe5lB7itTcIdr9PZ2xBIm2KsQu/view?usp=sharing",
   social: {
     github: "https://github.com/Iyabivuz-e",
     linkedin: "https://www.linkedin.com/in/iyabivuze/",
