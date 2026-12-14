@@ -1,0 +1,8 @@
+User-Agent: *
+Allow: /
+Disallow: /post
+Disallow: /post/
+Disallow: /api/
+
+Sitemap: https://dieudonnei.vercel.app/sitemap.xml
+Host: https://dieudonnei.vercel.app

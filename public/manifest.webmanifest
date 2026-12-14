@@ -1,0 +1,26 @@
+{
+  "name": "Dieudonne Iyabivuze — AI Engineer",
+  "short_name": "d.",
+  "description": "Portfolio of Dieudonne Iyabivuze: AI engineer and full-stack developer building grounded AI systems, RAG agents, and modern web products.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#151515",
+  "theme_color": "#151515",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

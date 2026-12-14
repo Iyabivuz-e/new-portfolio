@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <style>
+    .mark-d-stroke { stroke: #246fc7; }
+    .mark-d-fill { fill: #246fc7; }
+    .mark-dot { fill: #20211f; }
+    @media (prefers-color-scheme: dark) {
+      .mark-d-stroke { stroke: #73adff; }
+      .mark-d-fill { fill: #73adff; }
+      .mark-dot { fill: #f1f0ed; }
+    }
+  </style>
+  <circle class="mark-d-stroke" cx="47" cy="76" r="27" fill="none" stroke-width="15" />
+  <rect class="mark-d-fill" x="67" y="17" width="15" height="88" rx="7.5" />
+  <circle class="mark-dot" cx="105" cy="95" r="9.5" />
+</svg>

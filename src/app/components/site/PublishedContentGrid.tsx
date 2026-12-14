@@ -101,7 +101,7 @@ function PublishedCard({
               onClick={() => onOpenImage(resolvedImages, index, item.title)}
               aria-label={`View ${item.title} photo ${index + 1} of ${resolvedImages.length}`}
             >
-              <img src={src} alt={`${item.title} photo ${index + 1}`} />
+              <img src={src} alt={`${item.title} photo ${index + 1}`} loading="lazy" decoding="async" />
             </button>
           ))}
         </div>

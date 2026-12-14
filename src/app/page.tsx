@@ -11,8 +11,15 @@ import {
   getUpcomingEvents,
 } from "@/lib/content";
 import { getPublishedContent, type PublishedContentItem } from "@/lib/content-store";
+import { DEFAULT_DESCRIPTION, DEFAULT_TITLE, SITE_URL } from "@seo";
 
 export const dynamic = "force-dynamic";
+
+export const metadata = {
+  title: { absolute: DEFAULT_TITLE },
+  description: DEFAULT_DESCRIPTION,
+  alternates: { canonical: SITE_URL },
+};
 
 function formatPublishedDate(value: string | null, fallback: string) {
   if (!value) return fallback;
@@ -83,16 +90,16 @@ export default async function HomePage() {
     <main className="home-shell">
       <section className="home-intro" aria-labelledby="home-title">
         <div className="intro-copy">
-          <p className="eyebrow"></p>
+          <p className="eyebrow">AI Engineer · Full-Stack Developer</p>
           <h1 id="home-title">
             Hi, I&apos;m {profile.shortName}. I build and teach AI stuff.
           </h1>
           <p>{profile.introduction}</p>
           <div className="intro-links">
-            <Link href="/projects">
+            <Link href="/projects" className="intro-cta-primary">
               See my work <ArrowDownRight aria-hidden="true" />
             </Link>
-            <a href={profile.cvUrl} target="_blank" rel="noreferrer">
+            <a href={profile.cvUrl} target="_blank" rel="noopener noreferrer">
               CV <ArrowUpRight aria-hidden="true" />
             </a>
             <a href={`mailto:${profile.email}`}>Contact me</a>

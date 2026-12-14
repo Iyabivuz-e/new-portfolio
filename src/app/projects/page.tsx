@@ -2,15 +2,27 @@ import Link from "next/link";
 import { ExternalLink, Github } from "lucide-react";
 import { projects } from "@/content/site";
 import { getPublishedContent } from "@/lib/content-store";
+import { buildPageMetadata, buildProjectsItemListJsonLd } from "@seo";
 
-export const metadata = { title: "Projects | Dieudonne Iyabivuze" };
+export const metadata = buildPageMetadata({
+  title: "Projects",
+  description:
+    "Explore AI engineering and full-stack projects by Dieudonne Iyabivuze, including OpsPilot, Dense vs. Sparse Retrieval benchmarks, The Outfitory, Italian Rap Classification, and Hate Speech Detection.",
+  path: "/projects",
+  keywords: ["OpsPilot", "Dense vs Sparse Retrieval", "BEIR", "AI Projects", "GitHub Portfolio"],
+});
 export const dynamic = "force-dynamic";
 
 export default async function ProjectsPage() {
   const publishedProjects = await getPublishedContent("project");
+  const projectsJsonLd = buildProjectsItemListJsonLd(projects);
 
   return (
     <main className="page-shell">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(projectsJsonLd) }}
+      />
       <p className="eyebrow">Selected work</p>
       <h1>Projects</h1>
       <p className="page-intro">AI systems, retrieval research, and product-focused engineering.</p>
@@ -23,7 +35,12 @@ export default async function ProjectsPage() {
             <div>
               {project.imageUrls[0] && (
                 <div className="published-image-wrap">
-                  <img src={project.imageUrls[0].startsWith("/api/images/") ? `${project.imageUrls[0]}?v=2` : project.imageUrls[0]} alt="" className="published-image" />
+                  <img
+                    src={project.imageUrls[0].startsWith("/api/images/") ? `${project.imageUrls[0]}?v=2` : project.imageUrls[0]}
+                    alt={`${project.title} preview`}
+                    className="published-image"
+                    loading="lazy"
+                  />
                   {project.imageUrls.length > 1 && (
                     <span className="image-count">+{project.imageUrls.length - 1} images</span>
                   )}

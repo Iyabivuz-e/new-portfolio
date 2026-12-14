@@ -1,8 +1,15 @@
 import { EmptyState } from "@/app/components/site/EmptyState";
 import { PublishedContentGrid } from "@/app/components/site/PublishedContentGrid";
 import { getPublishedContent } from "@/lib/content-store";
+import { buildPageMetadata } from "@seo";
 
-export const metadata = { title: "Videos | Dieudonne Iyabivuze" };
+export const metadata = buildPageMetadata({
+  title: "Videos",
+  description:
+    "AI walkthroughs, project demos, tutorials, and recorded talks by Dieudonne Iyabivuze on YouTube (@diobehindai).",
+  path: "/videos",
+  keywords: ["diobehindai", "AI Videos", "AI Tutorials", "YouTube"],
+});
 export const dynamic = "force-dynamic";
 
 export default async function VideosPage() {
