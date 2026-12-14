@@ -71,6 +71,7 @@ export async function createContentItem(item: NewContentItem) {
 
 export type PublishedContentItem = {
   id: string;
+  slug: string;
   title: string;
   excerpt: string | null;
   body: string | null;
@@ -97,16 +98,55 @@ const formatDate = (value: unknown) => {
   return null;
 };
 
+function mapPublishedRow(row: Record<string, unknown>): PublishedContentItem {
+  return {
+    id: String(row.id),
+    slug: String(row.slug),
+    title: String(row.title),
+    excerpt: typeof row.excerpt === "string" ? row.excerpt : null,
+    body: typeof row.body === "string" ? row.body : null,
+    externalUrl: typeof row.external_url === "string" ? row.external_url : null,
+    imageUrls: parseImages(row.image_urls, row.image_url),
+    metadata:
+      row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata)
+        ? (row.metadata as Record<string, unknown>)
+        : {},
+    publishedAt: formatDate(row.published_at),
+  };
+}
+
 export async function getPublishedContent(type: ContentType): Promise<PublishedContentItem[]> {
   noStore();
   if (!process.env.NEON_DATABASE_URL) return [];
   try {
     await ensureContentTable();
     const sql = getDb();
-    const rows = await sql`select id, title, excerpt, body, external_url, image_url, image_urls, metadata, published_at from content_items where type = ${type} and status = 'published' order by published_at desc`;
-    return rows.map((row) => ({ id: String(row.id), title: String(row.title), excerpt: typeof row.excerpt === "string" ? row.excerpt : null, body: typeof row.body === "string" ? row.body : null, externalUrl: typeof row.external_url === "string" ? row.external_url : null, imageUrls: parseImages(row.image_urls, row.image_url), metadata: row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata) ? (row.metadata as Record<string, unknown>) : {}, publishedAt: formatDate(row.published_at) }));
+    const rows = await sql`select id, slug, title, excerpt, body, external_url, image_url, image_urls, metadata, published_at from content_items where type = ${type} and status = 'published' order by published_at desc`;
+    return rows.map((row) => mapPublishedRow(row as Record<string, unknown>));
   } catch (error) {
     console.error(`Unable to load published ${type} content`, error);
     return [];
+  }
+}
+
+export async function getPublishedContentBySlug(
+  type: ContentType,
+  slug: string
+): Promise<PublishedContentItem | null> {
+  noStore();
+  if (!process.env.NEON_DATABASE_URL) return null;
+  try {
+    await ensureContentTable();
+    const sql = getDb();
+    const [row] = await sql`
+      select id, slug, title, excerpt, body, external_url, image_url, image_urls, metadata, published_at
+      from content_items
+      where type = ${type} and status = 'published' and (slug = ${slug} or id = ${slug})
+      limit 1
+    `;
+    return row ? mapPublishedRow(row as Record<string, unknown>) : null;
+  } catch (error) {
+    console.error(`Unable to load published ${type} item for slug "${slug}"`, error);
+    return null;
   }
 }

@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import type { PublishedContentItem } from "@/lib/content-store";
+import { getBlogSourceMeta, resolveBlogSource } from "@/lib/markdown";
 
 const labelByKind = {
   posts: { badge: "Post", action: "Read more →" },
@@ -31,11 +33,13 @@ type LightboxState = {
 
 function PublishedCard({
   item,
+  kind,
   badge,
   action,
   onOpenImage,
 }: {
   item: PublishedContentItem;
+  kind: "posts" | "events" | "videos";
   badge: string;
   action: string;
   onOpenImage: (images: string[], index: number, title: string) => void;
@@ -57,11 +61,22 @@ function PublishedCard({
     : badge;
 
   const resolvedImages = item.imageUrls.map(normalizeImageUrl);
+  const isPost = kind === "posts";
+  const postSource = isPost ? resolveBlogSource(item.metadata, item.externalUrl) : null;
+  const postSourceMeta = postSource ? getBlogSourceMeta(postSource) : null;
+  const isInternalPost = isPost && postSource === "internal";
+  const readTime =
+    isPost && typeof item.metadata?.readTimeMinutes === "number"
+      ? item.metadata.readTimeMinutes
+      : null;
 
   return (
     <article className="published-card">
       <div className="published-card-header">
-        <p className="project-date">{dateLabel}</p>
+        <p className="project-date">
+          {dateLabel}
+          {readTime ? ` · ${readTime} min read` : ""}
+        </p>
         <h2>{item.title}</h2>
       </div>
 
@@ -107,18 +122,24 @@ function PublishedCard({
         </div>
       )}
 
-      {item.externalUrl && (
+      {isInternalPost ? (
+        <div className="published-card-footer">
+          <Link className="text-link" href={`/blog/${item.slug}`}>
+            {postSourceMeta?.actionLabel ?? "Read article →"}
+          </Link>
+        </div>
+      ) : item.externalUrl ? (
         <div className="published-card-footer">
           <a
             className="text-link"
             href={item.externalUrl}
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
           >
-            {action}
+            {isPost && postSourceMeta ? postSourceMeta.actionLabel : action}
           </a>
         </div>
-      )}
+      ) : null}
     </article>
   );
 }
@@ -185,6 +206,7 @@ export function PublishedContentGrid({
           <PublishedCard
             key={item.id}
             item={item}
+            kind={kind}
             badge={labels.badge}
             action={labels.action}
             onOpenImage={(images, index, title) =>

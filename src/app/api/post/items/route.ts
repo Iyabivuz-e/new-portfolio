@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { contentTypes, createContentItem } from "@/lib/content-store";
+import { blogSources, estimateReadTimeMinutes } from "@/lib/markdown";
 import { hasPostSession } from "@/lib/post-auth";
 
 const optionalUrl = z.union([z.string().trim().url(), z.literal("")]).optional().transform((value) => value || undefined);
@@ -20,6 +21,8 @@ const itemSchema = z.object({
     .object({
       repositoryUrl: optionalUrl,
       demoUrl: optionalUrl,
+      source: z.enum(blogSources).optional(),
+      readTimeMinutes: z.number().int().min(1).max(240).optional(),
     })
     .passthrough()
     .optional(),
@@ -36,7 +39,36 @@ export async function POST(request: Request) {
     const item = parsed.data;
     if ((item.type === "project" || item.type === "event") && item.imageUrls.length === 0) return NextResponse.json({ error: "Upload at least one image." }, { status: 400 });
     if (item.type === "video" && item.imageUrls.length === 0) return NextResponse.json({ error: "Fetch the YouTube video details before saving." }, { status: 400 });
-    const created = await createContentItem({ ...item, slug: `${slugify(item.title)}-${Date.now().toString(36)}` });
+
+    let metadata = item.metadata;
+    if (item.type === "blog") {
+      const source = item.metadata?.source ?? (item.externalUrl ? "other" : "internal");
+      if (source !== "internal" && !item.externalUrl) {
+        return NextResponse.json(
+          { error: "Provide the external article URL for this destination." },
+          { status: 400 }
+        );
+      }
+      if (source === "internal" && !item.body?.trim()) {
+        return NextResponse.json(
+          { error: "Write your article body before saving an internal post." },
+          { status: 400 }
+        );
+      }
+      const readTime = estimateReadTimeMinutes(item.body ?? "");
+      metadata = {
+        ...item.metadata,
+        source,
+        ...(readTime > 0 ? { readTimeMinutes: readTime } : {}),
+      };
+    }
+
+    const created = await createContentItem({
+      ...item,
+      externalUrl: item.type === "blog" && metadata?.source === "internal" ? undefined : item.externalUrl,
+      metadata,
+      slug: `${slugify(item.title)}-${Date.now().toString(36)}`,
+    });
     return NextResponse.json({ data: created }, { status: 201 });
   } catch (error) {
     console.error("Unable to create content item", error);
