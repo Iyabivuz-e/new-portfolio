@@ -32,6 +32,7 @@ type BlogComposerProps = {
   externalUrl: string;
   source: BlogSource;
   images: File[];
+  existingImageUrls?: string[];
   onTitleChange: (value: string) => void;
   onExcerptChange: (value: string) => void;
   onBodyChange: (value: string) => void;
@@ -39,6 +40,7 @@ type BlogComposerProps = {
   onSourceChange: (value: BlogSource) => void;
   onAddImages: (files: File[]) => void;
   onRemoveImage: (index: number) => void;
+  onRemoveExistingImage?: (index: number) => void;
   onPreviewToggle?: (isOpen: boolean) => void;
 };
 
@@ -80,6 +82,7 @@ export function BlogComposer({
   externalUrl,
   source,
   images,
+  existingImageUrls = [],
   onTitleChange,
   onExcerptChange,
   onBodyChange,
@@ -87,6 +90,7 @@ export function BlogComposer({
   onSourceChange,
   onAddImages,
   onRemoveImage,
+  onRemoveExistingImage,
   onPreviewToggle,
 }: BlogComposerProps) {
   const [showPreview, setShowPreview] = useState(false);
@@ -228,8 +232,21 @@ export function BlogComposer({
     []
   );
 
-  const coverPreview = previewImageUrls[0] ?? null;
-  const extraPreviews = previewImageUrls.slice(1);
+  const normalizedExistingUrls = useMemo(
+    () =>
+      existingImageUrls.map((url) =>
+        url.startsWith("/api/images/") && !url.includes("?") ? `${url}?v=2` : url
+      ),
+    [existingImageUrls]
+  );
+
+  const allPreviewUrls = useMemo(
+    () => [...normalizedExistingUrls, ...previewImageUrls],
+    [normalizedExistingUrls, previewImageUrls]
+  );
+
+  const coverPreview = allPreviewUrls[0] ?? null;
+  const extraPreviews = allPreviewUrls.slice(1);
 
   return (
     <div className="blog-composer">
@@ -330,12 +347,23 @@ export function BlogComposer({
                 }}
               />
             </label>
-            {images.length > 0 && (
+            {(existingImageUrls.length > 0 || images.length > 0) && (
               <div className="selected-images">
                 <p className="upload-count">
-                  {images.length} image{images.length === 1 ? "" : "s"} selected
+                  {existingImageUrls.length + images.length} image
+                  {existingImageUrls.length + images.length === 1 ? "" : "s"} attached
                 </p>
                 <ul>
+                  {existingImageUrls.map((url, index) => (
+                    <li key={`existing-${url}-${index}`}>
+                      <span>Saved image {index + 1}</span>
+                      {onRemoveExistingImage && (
+                        <button type="button" onClick={() => onRemoveExistingImage(index)}>
+                          Remove
+                        </button>
+                      )}
+                    </li>
+                  ))}
                   {images.map((image, index) => (
                     <li key={`${image.name}-${index}`}>
                       {image.name}

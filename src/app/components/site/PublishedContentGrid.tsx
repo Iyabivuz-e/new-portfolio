@@ -4,7 +4,11 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import type { PublishedContentItem } from "@/lib/content-store";
-import { getBlogSourceMeta, resolveBlogSource } from "@/lib/markdown";
+import {
+  getBlogSourceMeta,
+  renderMarkdownToHtml,
+  resolveBlogSource,
+} from "@/lib/markdown";
 
 const labelByKind = {
   posts: { badge: "Post", action: "Read more →" },
@@ -50,7 +54,12 @@ function PublishedCard({
   const body = item.body?.trim() ?? "";
   const hasExtraBody = body.length > 0 && body !== excerpt;
   const isLongExcerpt = excerpt.length > 140;
-  const canToggle = hasExtraBody || isLongExcerpt;
+  const isLongBody = !excerpt && body.length > 140;
+  const canToggle = hasExtraBody || isLongExcerpt || isLongBody;
+
+  const isPost = kind === "posts";
+  const excerptHtml = isPost && excerpt ? renderMarkdownToHtml(excerpt) : "";
+  const bodyHtml = isPost && body ? renderMarkdownToHtml(body) : "";
 
   const dateLabel = item.publishedAt
     ? new Intl.DateTimeFormat("en", {
@@ -61,7 +70,6 @@ function PublishedCard({
     : badge;
 
   const resolvedImages = item.imageUrls.map(normalizeImageUrl);
-  const isPost = kind === "posts";
   const postSource = isPost ? resolveBlogSource(item.metadata, item.externalUrl) : null;
   const postSourceMeta = postSource ? getBlogSourceMeta(postSource) : null;
   const isInternalPost = isPost && postSource === "internal";
@@ -82,14 +90,47 @@ function PublishedCard({
 
       {(excerpt || body) && (
         <div className="published-card-description">
-          {excerpt && (
-            <p className={expanded ? "is-expanded" : "is-clamped"}>{excerpt}</p>
-          )}
-          {expanded && hasExtraBody && (
-            <p className="published-card-body">{body}</p>
-          )}
-          {!excerpt && body && (
-            <p className={expanded ? "is-expanded" : "is-clamped"}>{body}</p>
+          {isPost ? (
+            <>
+              {excerpt && (
+                <div
+                  className={
+                    expanded
+                      ? "published-card-prose is-expanded"
+                      : "published-card-prose is-clamped"
+                  }
+                  dangerouslySetInnerHTML={{ __html: excerptHtml }}
+                />
+              )}
+              {expanded && hasExtraBody && (
+                <div
+                  className="published-card-prose published-card-body"
+                  dangerouslySetInnerHTML={{ __html: bodyHtml }}
+                />
+              )}
+              {!excerpt && body && (
+                <div
+                  className={
+                    expanded
+                      ? "published-card-prose is-expanded"
+                      : "published-card-prose is-clamped"
+                  }
+                  dangerouslySetInnerHTML={{ __html: bodyHtml }}
+                />
+              )}
+            </>
+          ) : (
+            <>
+              {excerpt && (
+                <p className={expanded ? "is-expanded" : "is-clamped"}>{excerpt}</p>
+              )}
+              {expanded && hasExtraBody && (
+                <p className="published-card-body">{body}</p>
+              )}
+              {!excerpt && body && (
+                <p className={expanded ? "is-expanded" : "is-clamped"}>{body}</p>
+              )}
+            </>
           )}
           {canToggle && (
             <button

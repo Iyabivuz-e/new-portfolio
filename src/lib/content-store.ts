@@ -150,3 +150,105 @@ export async function getPublishedContentBySlug(
     return null;
   }
 }
+
+export type ManagedContentItem = PublishedContentItem & {
+  type: ContentType;
+  status: ContentStatus;
+  createdAt: string | null;
+  updatedAt: string | null;
+};
+
+function mapManagedRow(row: Record<string, unknown>): ManagedContentItem {
+  return {
+    ...mapPublishedRow(row),
+    type: String(row.type) as ContentType,
+    status: String(row.status) as ContentStatus,
+    createdAt: formatDate(row.created_at),
+    updatedAt: formatDate(row.updated_at),
+  };
+}
+
+export async function getAllContentItems(type?: ContentType): Promise<ManagedContentItem[]> {
+  noStore();
+  if (!process.env.NEON_DATABASE_URL) return [];
+  await ensureContentTable();
+  const sql = getDb();
+  const rows = type
+    ? await sql`
+        select id, type, status, slug, title, excerpt, body, external_url, image_url, image_urls, metadata, published_at, created_at, updated_at
+        from content_items
+        where type = ${type}
+        order by updated_at desc, created_at desc
+      `
+    : await sql`
+        select id, type, status, slug, title, excerpt, body, external_url, image_url, image_urls, metadata, published_at, created_at, updated_at
+        from content_items
+        order by updated_at desc, created_at desc
+      `;
+  return rows.map((row) => mapManagedRow(row as Record<string, unknown>));
+}
+
+export type UpdateContentItemInput = {
+  type?: ContentType;
+  status?: ContentStatus;
+  title?: string;
+  excerpt?: string | null;
+  body?: string | null;
+  externalUrl?: string | null;
+  imageUrls?: string[];
+  metadata?: Record<string, unknown>;
+};
+
+export async function updateContentItem(
+  id: string,
+  updates: UpdateContentItemInput
+): Promise<ManagedContentItem | null> {
+  await ensureContentTable();
+  const sql = getDb();
+  const [existing] = await sql`
+    select id, type, status, slug, title, excerpt, body, external_url, image_url, image_urls, metadata, published_at, created_at, updated_at
+    from content_items
+    where id = ${id}
+    limit 1
+  `;
+  if (!existing) return null;
+
+  const current = mapManagedRow(existing as Record<string, unknown>);
+  const nextType = updates.type ?? current.type;
+  const nextStatus = updates.status ?? current.status;
+  const nextTitle = updates.title ?? current.title;
+  const nextExcerpt = updates.excerpt !== undefined ? updates.excerpt : current.excerpt;
+  const nextBody = updates.body !== undefined ? updates.body : current.body;
+  const nextExternalUrl =
+    updates.externalUrl !== undefined ? updates.externalUrl : current.externalUrl;
+  const nextImageUrls = updates.imageUrls ?? current.imageUrls;
+  const nextMetadata = updates.metadata ?? current.metadata;
+  const nextPublishedAt =
+    nextStatus === "published" ? (current.publishedAt ?? new Date().toISOString()) : null;
+
+  const [updated] = await sql`
+    update content_items
+    set
+      type = ${nextType},
+      status = ${nextStatus},
+      title = ${nextTitle},
+      excerpt = ${nextExcerpt},
+      body = ${nextBody},
+      external_url = ${nextExternalUrl},
+      image_url = ${nextImageUrls[0] ?? null},
+      image_urls = ${JSON.stringify(nextImageUrls)}::jsonb,
+      metadata = ${JSON.stringify(nextMetadata)}::jsonb,
+      published_at = ${nextPublishedAt},
+      updated_at = now()
+    where id = ${id}
+    returning id, type, status, slug, title, excerpt, body, external_url, image_url, image_urls, metadata, published_at, created_at, updated_at
+  `;
+  return updated ? mapManagedRow(updated as Record<string, unknown>) : null;
+}
+
+export async function deleteContentItem(id: string): Promise<boolean> {
+  await ensureContentTable();
+  const sql = getDb();
+  const rows = await sql`delete from content_items where id = ${id} returning id`;
+  return rows.length > 0;
+}

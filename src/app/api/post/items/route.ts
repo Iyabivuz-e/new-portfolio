@@ -1,8 +1,35 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { contentTypes, createContentItem } from "@/lib/content-store";
-import { blogSources, estimateReadTimeMinutes } from "@/lib/markdown";
+import {
+  contentTypes,
+  createContentItem,
+  getAllContentItems,
+  type ContentType,
+} from "@/lib/content-store";
+import { blogSources, estimateReadTimeMinutes } from "@/lib/blog-meta";
 import { hasPostSession } from "@/lib/post-auth";
+
+export async function GET(request: Request) {
+  if (!(await hasPostSession())) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  try {
+    const { searchParams } = new URL(request.url);
+    const typeParam = searchParams.get("type");
+    const validType =
+      typeParam && (contentTypes as readonly string[]).includes(typeParam)
+        ? (typeParam as ContentType)
+        : undefined;
+    const items = await getAllContentItems(validType);
+    return NextResponse.json({ data: items });
+  } catch (error) {
+    console.error("Unable to load content items", error);
+    return NextResponse.json(
+      { error: "Unable to load saved items." },
+      { status: 500 }
+    );
+  }
+}
 
 const optionalUrl = z.union([z.string().trim().url(), z.literal("")]).optional().transform((value) => value || undefined);
 const imageRef = z.string().trim().min(1).refine(
