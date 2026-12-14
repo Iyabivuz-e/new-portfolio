@@ -1,4 +1,5 @@
 import { Analytics } from "@vercel/analytics/react";
+import "katex/dist/katex.min.css";
 import "./globals.css";
 import { SiteFooter } from "./components/site/SiteFooter";
 import { SiteHeader } from "./components/site/SiteHeader";

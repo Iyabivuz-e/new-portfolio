@@ -15,6 +15,7 @@ import {
   Minus,
   PenLine,
   Quote,
+  Sigma,
 } from "lucide-react";
 import {
   blogSourceOptions,
@@ -47,6 +48,7 @@ type MarkdownAction =
   | "italic"
   | "quote"
   | "code"
+  | "math"
   | "ul"
   | "ol"
   | "link"
@@ -63,6 +65,7 @@ const TOOLBAR_ITEMS: Array<{
   { action: "italic", label: "Italic", icon: Italic },
   { action: "quote", label: "Quote", icon: Quote },
   { action: "code", label: "Code block", icon: Code },
+  { action: "math", label: "LaTeX math block", icon: Sigma },
   { action: "ul", label: "Bullet list", icon: List },
   { action: "ol", label: "Numbered list", icon: ListOrdered },
   { action: "link", label: "Link", icon: Link2 },
@@ -161,6 +164,13 @@ export function BlogComposer({
         insertion = `\n\`\`\`\n${text}\n\`\`\`\n`;
         cursorStartOffset = 5;
         cursorEndOffset = 5 + text.length;
+        break;
+      }
+      case "math": {
+        const text = selected || "E = mc^2";
+        insertion = `\n$$\n${text}\n$$\n`;
+        cursorStartOffset = 4;
+        cursorEndOffset = 4 + text.length;
         break;
       }
       case "ul": {

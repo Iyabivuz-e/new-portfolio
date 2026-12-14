@@ -1,3 +1,5 @@
+import katex from "katex";
+
 export const blogSources = [
   "internal",
   "medium",
@@ -91,10 +93,40 @@ function sanitizeHref(url: string): string {
   return "#";
 }
 
+function renderKatex(expression: string, displayMode: boolean): string {
+  try {
+    return katex.renderToString(expression.trim(), {
+      displayMode,
+      throwOnError: false,
+      strict: false,
+      trust: false,
+    });
+  } catch {
+    return `<code>${escapeHtml(expression)}</code>`;
+  }
+}
+
 function formatInlineMarkdown(line: string): string {
-  let out = escapeHtml(line);
-  // Inline code first so markers inside backticks aren't transformed
-  out = out.replace(/`([^`]+)`/g, "<code>$1</code>");
+  const placeholders: string[] = [];
+  const stash = (html: string) => {
+    const token = `\u0000PH${placeholders.length}\u0000`;
+    placeholders.push(html);
+    return token;
+  };
+
+  // Preserve inline code spans before escaping or parsing math
+  let working = line.replace(/`([^`]+)`/g, (_, code: string) =>
+    stash(`<code>${escapeHtml(code)}</code>`)
+  );
+
+  // Render inline LaTeX math: $expr$ (no leading/trailing whitespace)
+  working = working.replace(
+    /(?<!\\)\$(?!\s)((?:\\\$|[^$\n])+?)(?<!\s)\$/g,
+    (_, expr: string) => stash(renderKatex(expr.replace(/\\\$/g, "$"), false))
+  );
+
+  let out = escapeHtml(working);
+
   // Images ![alt](url)
   out = out.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt: string, src: string) => {
     const safeSrc = sanitizeHref(src);
@@ -113,13 +145,14 @@ function formatInlineMarkdown(line: string): string {
   out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   out = out.replace(/\*([^*]+)\*/g, "<em>$1</em>");
   out = out.replace(/~~([^~]+)~~/g, "<del>$1</del>");
-  return out;
+
+  // Restore inline code and KaTeX HTML placeholders
+  return out.replace(/\u0000PH(\d+)\u0000/g, (_, index: string) => placeholders[Number(index)] ?? "");
 }
 
 /**
- * Dependency-free, XSS-safe Markdown-to-HTML renderer tailored for
- * clean Medium-style editorial articles (headings, paragraphs, quotes,
- * code blocks, lists, dividers, links, and inline images).
+ * XSS-safe Markdown-to-HTML renderer with KaTeX display ($$...$$) and inline ($...$)
+ * LaTeX math support, tailored for clean editorial articles.
  */
 export function renderMarkdownToHtml(markdown: string): string {
   const lines = markdown.replace(/\r\n/g, "\n").split("\n");
@@ -135,18 +168,54 @@ export function renderMarkdownToHtml(markdown: string): string {
       continue;
     }
 
-    // Fenced code block
+    // Fenced code block (also supports ```latex / ```math as display math blocks)
     if (trimmed.startsWith("```")) {
       const lang = trimmed.slice(3).trim().replace(/[^a-zA-Z0-9_-]/g, "");
       const codeLines: string[] = [];
       i += 1;
       while (i < lines.length && !lines[i].trim().startsWith("```")) {
-        codeLines.push(escapeHtml(lines[i]));
+        codeLines.push(lines[i]);
         i += 1;
       }
       i += 1; // skip closing fence
-      const classAttr = lang ? ` class="language-${lang}"` : "";
-      blocks.push(`<pre><code${classAttr}>${codeLines.join("\n")}</code></pre>`);
+      if (lang === "math" || lang === "latex") {
+        blocks.push(`<div class="math-block">${renderKatex(codeLines.join("\n"), true)}</div>`);
+      } else {
+        const classAttr = lang ? ` class="language-${lang}"` : "";
+        blocks.push(`<pre><code${classAttr}>${codeLines.map(escapeHtml).join("\n")}</code></pre>`);
+      }
+      continue;
+    }
+
+    // Display LaTeX math block ($$ ... $$ single-line or multi-line)
+    if (trimmed.startsWith("$$")) {
+      const afterOpen = trimmed.slice(2);
+      if (afterOpen.trim().endsWith("$$") && afterOpen.trim().length > 2) {
+        const expr = afterOpen.trim().slice(0, -2);
+        blocks.push(`<div class="math-block">${renderKatex(expr, true)}</div>`);
+        i += 1;
+        continue;
+      }
+      const mathLines: string[] = [];
+      if (afterOpen.trim()) mathLines.push(afterOpen);
+      i += 1;
+      while (i < lines.length) {
+        const current = lines[i];
+        const currentTrim = current.trim();
+        if (currentTrim === "$$") {
+          i += 1;
+          break;
+        }
+        if (currentTrim.endsWith("$$")) {
+          const beforeClose = currentTrim.slice(0, -2);
+          if (beforeClose.trim()) mathLines.push(beforeClose);
+          i += 1;
+          break;
+        }
+        mathLines.push(current);
+        i += 1;
+      }
+      blocks.push(`<div class="math-block">${renderKatex(mathLines.join("\n"), true)}</div>`);
       continue;
     }
 
@@ -205,6 +274,7 @@ export function renderMarkdownToHtml(markdown: string): string {
       i < lines.length &&
       lines[i].trim() !== "" &&
       !lines[i].trim().startsWith("```") &&
+      !lines[i].trim().startsWith("$$") &&
       !lines[i].trim().startsWith(">") &&
       !/^(#{1,4})\s+/.test(lines[i].trim()) &&
       !/^[-*]\s+/.test(lines[i].trim()) &&
