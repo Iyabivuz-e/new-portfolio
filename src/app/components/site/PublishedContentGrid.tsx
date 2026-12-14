@@ -35,6 +35,25 @@ type LightboxState = {
   index: number;
 };
 
+function getShortTeaser(text: string, maxLength = 200) {
+  const firstParagraph = text
+    .replace(/\r\n/g, "\n")
+    .split(/\n+/)
+    .map((block) => block.trim())
+    .find(
+      (block) =>
+        block.length > 0 &&
+        !block.startsWith("```") &&
+        !block.startsWith("$$") &&
+        !block.startsWith("#")
+    );
+  const source = firstParagraph ?? text.trim();
+  if (source.length <= maxLength) return source;
+  const sliced = source.slice(0, maxLength);
+  const lastSpace = sliced.lastIndexOf(" ");
+  return `${(lastSpace > 80 ? sliced.slice(0, lastSpace) : sliced).trimEnd()}…`;
+}
+
 function PublishedCard({
   item,
   kind,
@@ -58,8 +77,8 @@ function PublishedCard({
   const canToggle = hasExtraBody || isLongExcerpt || isLongBody;
 
   const isPost = kind === "posts";
-  const excerptHtml = isPost && excerpt ? renderMarkdownToHtml(excerpt) : "";
-  const bodyHtml = isPost && body ? renderMarkdownToHtml(body) : "";
+  const postTeaser = isPost ? (excerpt || (body ? getShortTeaser(body) : "")) : "";
+  const postTeaserHtml = isPost && postTeaser ? renderMarkdownToHtml(postTeaser) : "";
 
   const dateLabel = item.publishedAt
     ? new Intl.DateTimeFormat("en", {
@@ -88,37 +107,20 @@ function PublishedCard({
         <h2>{item.title}</h2>
       </div>
 
-      {(excerpt || body) && (
+      {(isPost ? Boolean(postTeaser) : Boolean(excerpt || body)) && (
         <div className="published-card-description">
           {isPost ? (
-            <>
-              {excerpt && (
-                <div
-                  className={
-                    expanded
-                      ? "published-card-prose is-expanded"
-                      : "published-card-prose is-clamped"
-                  }
-                  dangerouslySetInnerHTML={{ __html: excerptHtml }}
-                />
-              )}
-              {expanded && hasExtraBody && (
-                <div
-                  className="published-card-prose published-card-body"
-                  dangerouslySetInnerHTML={{ __html: bodyHtml }}
-                />
-              )}
-              {!excerpt && body && (
-                <div
-                  className={
-                    expanded
-                      ? "published-card-prose is-expanded"
-                      : "published-card-prose is-clamped"
-                  }
-                  dangerouslySetInnerHTML={{ __html: bodyHtml }}
-                />
-              )}
-            </>
+            <div
+              className="published-card-prose is-clamped"
+              style={{
+                width: "100%",
+                minWidth: 0,
+                maxWidth: "100%",
+                maxHeight: "calc(1.55em * 3)",
+                overflow: "hidden",
+              }}
+              dangerouslySetInnerHTML={{ __html: postTeaserHtml }}
+            />
           ) : (
             <>
               {excerpt && (
@@ -130,16 +132,16 @@ function PublishedCard({
               {!excerpt && body && (
                 <p className={expanded ? "is-expanded" : "is-clamped"}>{body}</p>
               )}
+              {canToggle && (
+                <button
+                  type="button"
+                  className="view-toggle-button"
+                  onClick={() => setExpanded((prev) => !prev)}
+                >
+                  {expanded ? "View less" : "View more"}
+                </button>
+              )}
             </>
-          )}
-          {canToggle && (
-            <button
-              type="button"
-              className="view-toggle-button"
-              onClick={() => setExpanded((prev) => !prev)}
-            >
-              {expanded ? "View less" : "View more"}
-            </button>
           )}
         </div>
       )}
